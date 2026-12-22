@@ -1,0 +1,110 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kharcha</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f1ff;--card:#fff;--ink:#1d1647;--mute:#6b6694;--a:#6a4cff;--hot:#ff5c8a}
+@media(prefers-color-scheme:dark){:root{--bg:#100c2b;--card:#1c1645;--ink:#f4f2ff;--mute:#a9a4d6;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,sans-serif}
+main{max-width:560px;margin:auto;padding:16px 16px 100px}
+h1,h2,.num{font-family:Unbounded,sans-serif;margin:0}h2{font-size:1rem;margin:24px 0 8px}
+input,button{font:inherit;padding:11px 14px;border-radius:14px;border:1.5px solid #8a80c055;background:var(--card);color:var(--ink);min-width:0}
+button{cursor:pointer;font-weight:600;transition:transform .2s cubic-bezier(.3,2,.5,1)}button:active{transform:scale(.92)}
+.p{background:var(--a);border-color:var(--a);color:#fff}
+form{display:grid;gap:8px;margin:8px 0}
+.hero{background:linear-gradient(145deg,#2a1b78,#6a4cff 70%,#ff5c8a);color:#fff;border-radius:32px 32px 32px 8px;padding:20px;text-align:center}
+.ring{position:relative;width:230px;margin:12px auto}.ring svg{transform:rotate(-90deg);display:block}
+circle{fill:none;stroke-width:13;transition:stroke-dasharray 1s cubic-bezier(.2,.9,.2,1)}
+.mid{position:absolute;inset:0;display:grid;place-content:center}.num{font-size:1.7rem}
+.row{background:var(--card);border-radius:18px;padding:13px;margin:8px 0;animation:in .4s both}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}
+.dot{display:inline-block;width:10px;height:10px;border-radius:9px;margin-right:8px}
+small{color:var(--mute)}.over{color:var(--hot)}
+nav{position:fixed;bottom:12px;left:12px;right:12px;max-width:536px;margin:auto;display:flex;gap:4px;background:var(--card);padding:6px;border-radius:22px;box-shadow:0 8px 30px #1d164740}
+nav button{flex:1;border:0;padding:10px 4px}
+code{display:block;background:var(--card);padding:10px;border-radius:10px;overflow-wrap:anywhere;margin:4px 0 12px}
+.days{display:flex;align-items:flex-end;gap:2px;height:90px}.days i{flex:1;min-height:2px;background:var(--a);border-radius:4px;transform-origin:bottom;animation:up .7s both}
+@keyframes up{from{scale:1 0}}
+@keyframes in{from{opacity:0;translate:0 14px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main id="app">Loading…</main><nav id="nav" hidden></nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const URL_='https://fjbuhbgieqbtqfqnqhyd.supabase.co',KEY='sb_publishable_QqsfHsJK_tR5o-6J2Ge9ig_ojhN5q1t';
+const db=supabase.createClient(URL_,KEY),$=s=>document.querySelector(s);
+const C=['#ffc94d','#4ee1c1','#ff5c8a','#8fd0ff','#c5a3ff','#ff9a5c'];
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rs=n=>'₹'+(+n).toLocaleString('en-IN',{maximumFractionDigits:2});
+let D,user,tab='Home',month=new Date().toLocaleDateString('en-CA').slice(0,7);
+const ok=r=>{if(r.error){alert(r.error.message);throw r.error}return r.data};
+function auth(){$('#nav').hidden=true;$('#app').innerHTML=`<div class="hero"><h1>Kharcha</h1><p>Your UPI spends, sorted as they happen.</p></div><form id="auth"><input name="email" type="email" placeholder="Email" required><input name="pw" type="password" placeholder="Password (6+ characters)" minlength="6" required><button type="button" id="eye">Show password</button><button class="p" value="in">Sign in</button><button value="up">Create account</button></form>`}
+async function load(){
+ const u=(await db.auth.getSession()).data.session?.user;if(!u)return auth();user=u;
+ const [p,tx,l,b,o,a]=await Promise.all([db.from('profiles').select().single(),db.from('tx').select().order('day',{ascending:false}).limit(1000),db.from('labels').select(),db.from('budgets').select(),db.from('owed').select().eq('settled',false),db.rpc('admin_users')]);
+ const first=!D;D={p:ok(p),tx:ok(tx),names:Object.fromEntries(ok(l).map(x=>[x.receiver,x.name])),bud:Object.fromEntries(ok(b).map(x=>[x.name,+x.amount])),owed:ok(o),users:ok(a)};if(first&&window.Android)Android.connect(location.origin+'/api/ingest/'+D.p.token);draw()}
+function insights(total){
+ const [y,m]=month.split('-').map(Number),days=new Date(y,m,0).getDate(),prev=new Date(Date.UTC(y,m-2)).toISOString().slice(0,7);
+ const val=t=>t.ignored?0:+(t.share??t.amount),per=Array(days).fill(0);D.tx.filter(t=>t.day.startsWith(month)).forEach(t=>per[+t.day.slice(8)-1]+=val(t));
+ const last=D.tx.filter(t=>t.day.startsWith(prev)).reduce((a,t)=>a+val(t),0),max=Math.max(...per,1);
+ const now=new Date().toLocaleDateString('en-CA'),gone=now.startsWith(month)?+now.slice(8):days;
+ return `<h2>Day by day</h2><div class="row"><div class="days">${per.map((v,i)=>`<i title="${i+1}: ${rs(v)}" style="height:${v/max*100}%"></i>`).join('')}</div><small>${last?Math.round((total/last-1)*100)+'% vs last month. ':''}${gone<days?'On track for '+rs(Math.round(total/gone*days))+'.':''}</small></div>`}
+let SW=[];
+const match=x=>D.tx.find(t=>t.share==null&&!t.sw&&+t.amount==x.paid&&Math.abs(new Date(t.day)-new Date(x.day))<=1728e5);
+function swList(){$('#swl').innerHTML=SW.map((x,i)=>D.tx.some(t=>t.sw==x.id)?'':`<div class="row"><b>${esc(x.note)}</b><br><small>${x.day}, paid ${rs(x.paid)}, your share ${rs(x.share)}</small><br><button data-sw="${i}">${match(x)?'Same expense as SMS to '+esc(match(x).receiver):x.paid?'Add as cash payment':'Add my share'}</button></div>`).join('')||'<p>Nothing new to import.</p>'}
+async function apply(x){const t=match(x);
+ if(t)ok(await db.from('tx').update({share:x.share,sw:x.id}).eq('id',t.id));
+ else ok(await db.from('tx').insert({receiver:'splitwise:'+x.note,amount:x.paid||x.share,share:x.share,day:x.day,ref:'sw'+x.id,sw:x.id}));
+ if(x.friends.length)ok(await db.from('owed').insert(x.friends.map(f=>({...f,note:x.note+', '+x.day}))));
+ await load();swList()}
+const recurring=t=>D.tx.some(x=>x.receiver==t.receiver&&+x.amount==+t.amount&&x.day.slice(0,7)!=t.day.slice(0,7));
+function csv(){const q=v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['Date,Name,Receiver,Amount,Your share,Ignored',...D.tx.map(t=>[t.day,D.names[t.receiver],t.receiver,t.amount,t.share??t.amount,t.ignored].map(q))].join('\n')],{type:'text/csv'}));a.download='kharcha.csv';a.click()}
+document.addEventListener('input',e=>{if(e.target.id=='q')document.querySelectorAll('.item').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(e.target.value.toLowerCase()))});
+function draw(){
+ $('#nav').hidden=false;
+ $('#nav').innerHTML=['Home','Payments','Owed','Setup',...(D.p.is_admin?['Admin']:[])].map(t=>`<button data-tab="${t}" class="${t==tab?'p':''}">${t}</button>`).join('');
+ const list=D.tx.filter(t=>!t.ignored&&t.day.startsWith(month));let h='';
+ if(tab=='Home'){
+  const by={};let total=0;list.forEach(t=>{const n=D.names[t.receiver]||'Unnamed',v=+(t.share??t.amount);by[n]=(by[n]||0)+v;total+=v});
+  const s=Object.entries(by).sort((a,b)=>b[1]-a[1]);let off=0;
+  h=`<div class="hero"><input type="month" id="month" value="${month}"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#fff3"/>${s.map(([n,v],i)=>{const len=v/total*314.16,x=`<circle cx="60" cy="60" r="50" stroke="${C[i%6]}" stroke-dasharray="0 315" data-d="${len} 315" stroke-dashoffset="${-off}"/>`;off+=len;return x}).join('')}</svg><div class="mid"><div class="num">${rs(Math.round(total))}</div>spent</div></div></div>`
+  +(s.length?s.map(([n,v],i)=>{const b=D.bud[n];return `<div class="row"><div class="top"><span><i class="dot" style="background:${C[i%6]}"></i>${esc(n)}</span><b>${rs(v)}</b></div>${b?`<small class="${v>=.8*b?'over':''}">${Math.round(v/b*100)}% of ${rs(b)} budget</small>`:''}</div>`}).join(''):'<p>No payments this month. Change the month, or add one in Payments.</p>')
+  +insights(total)+'<h2>Set a monthly budget</h2><form id="bud"><input name="n" placeholder="Name, e.g. Rickshaw" required><input name="a" type="number" min="1" placeholder="Limit ₹" required><button>Save budget</button></form>';
+ }else if(tab=='Payments'){
+  h='<input id="q" placeholder="Search payments"><button id="csv">Download CSV</button><h2>Paste a bank SMS</h2><form id="sms"><input name="m" placeholder="A/c X0000 debited by Rs…" required><button class="p">Add from SMS</button></form><h2>Add cash</h2><form id="cash"><input name="n" placeholder="Name" required><input name="a" type="number" step="any" min="1" placeholder="Amount ₹" required><button>Add spend</button></form><h2>All payments</h2>'
+  +D.tx.slice(0,100).map(t=>`<div class="row item" style="${t.ignored?'opacity:.5':''}"><div class="top"><span><b>${esc(D.names[t.receiver]||'New receiver')}</b><br><small>${esc(t.receiver)}, ${t.day}${recurring(t)?', repeats monthly':''}</small></span><b>${rs(t.amount)}</b></div><div class="top"><button data-name="${t.id}">Name</button><button data-split="${t.id}" ${t.share!=null?'disabled':''}>${t.share!=null?'Your share '+rs(t.share):'Split'}</button><button data-ig="${t.id}">${t.ignored?'Count':'Ignore'}</button><button data-del="${t.id}">Delete</button></div></div>`).join('');
+ }else if(tab=='Owed'){
+  h=`<div class="hero">Friends owe you<div class="num">${rs(D.owed.reduce((a,o)=>a+ +o.amount,0))}</div></div>`+D.owed.map(o=>`<div class="row top"><span>${esc(o.friend)}<br><small>${esc(o.note)}</small></span><button data-paid="${o.id}">${rs(o.amount)} received</button></div>`).join('');
+ }else if(tab=='Setup'){
+  h=`<h2>Connect your phone</h2><p>MacroDroid: trigger "SMS received" containing <b>debited by</b>. Action: HTTP request, POST, content type text/plain, body = SMS message.</p>URL<code>${location.origin}/api/ingest/${D.p.token}</code><small>Keep this link private.</small><h2>Import from Splitwise</h2><form id="sw"><input name="key" type="password" placeholder="Splitwise API key" required><button class="p">Fetch expenses</button></form><div id="swl"></div><button id="out">Sign out</button>`;
+ }else h='<h2>Users</h2>'+D.users.map(u=>`<div class="row top"><span>${esc(u.email)}<br><small>${u.payments} payments</small></span><button data-pause="${u.id}">${u.paused?'Resume SMS':'Pause SMS'}</button></div>`).join('');
+ $('#app').innerHTML=h;
+ setTimeout(()=>document.querySelectorAll('[data-d]').forEach(c=>c.style.strokeDasharray=c.dataset.d),40)}
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f));
+ if(f.id=='auth'){const c={email:v.email,password:v.pw};
+  if(e.submitter.value=='up'){const d=ok(await db.auth.signUp({...c,options:{emailRedirectTo:location.origin}}));if(!d.session)return alert('Check your email to confirm, then sign in.')}else ok(await db.auth.signInWithPassword(c))}
+ if(f.id=='sw'){const {data}=await db.auth.getSession();const res=await fetch('/api/splitwise',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token},body:JSON.stringify({key:v.key})});const j=await res.json();if(!res.ok)return alert(j.error);SW=j;return swList()}
+ if(f.id=='bud')ok(await db.from('budgets').upsert({user_id:user.id,name:v.n.trim(),amount:v.a}));
+ if(f.id=='cash'){const r='cash:'+v.n.trim();ok(await db.from('labels').upsert({user_id:user.id,receiver:r,name:v.n.trim()}));ok(await db.from('tx').insert({receiver:r,amount:v.a}))}
+ if(f.id=='sms')alert('Result: '+ok(await db.rpc('ingest',{p_token:D.p.token,p_sms:v.m})));
+ load()});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,t=id=>D.tx.find(x=>x.id==id);
+ if(d.tab){tab=d.tab;return draw()}
+ if(b.id=='eye'){const i=$('[name=pw]'),show=i.type=='password';i.type=show?'text':'password';b.textContent=show?'Hide password':'Show password';return}
+ if(b.id=='csv')return csv();
+ if(d.sw!=null)return apply(SW[d.sw]);
+ if(b.id=='out'){await db.auth.signOut();window.Android?.connect('');D=null;return auth()}
+ if(d.name){const r=t(d.name).receiver,n=prompt('Name for '+r,D.names[r]||'');if(!n?.trim())return;ok(await db.from('labels').upsert({user_id:user.id,receiver:r,name:n.trim()}))}
+ else if(d.split){const x=t(d.split),fr=(prompt('Friends who owe you, separated by commas')||'').split(',').map(s=>s.trim()).filter(Boolean);if(!fr.length)return;const each=Math.round(x.amount/(fr.length+1)*100)/100;
+  ok(await db.from('owed').insert(fr.map(friend=>({friend,amount:each,note:x.receiver+', '+x.day}))));ok(await db.from('tx').update({share:Math.round((x.amount-each*fr.length)*100)/100}).eq('id',x.id))}
+ else if(d.ig)ok(await db.from('tx').update({ignored:!t(d.ig).ignored}).eq('id',d.ig));
+ else if(d.del){if(!confirm('Delete this payment?'))return;ok(await db.from('tx').delete().eq('id',d.del))}
+ else if(d.paid)ok(await db.from('owed').update({settled:true}).eq('id',d.paid));
+ else if(d.pause)ok(await db.rpc('admin_pause',{p_id:d.pause,p_paused:!D.users.find(u=>u.id==d.pause).paused}));
+ else return;
+ load()});
+document.addEventListener('change',e=>{if(e.target.id=='month'){month=e.target.value;draw()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&tab=='Home')load()});
+const bad=new URLSearchParams(location.hash.slice(1)).get('error_description');
+if(bad)alert(bad+'. Sign up again or sign in.');
+load();
+</script>
