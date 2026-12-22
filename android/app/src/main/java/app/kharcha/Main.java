@@ -1,7 +1,7 @@
 package app.kharcha;
 import android.app.Activity; import android.content.Intent; import android.os.Bundle; import android.webkit.*;
 public class Main extends Activity {
- static final String SITE="https://CHANGE-ME.onrender.com";
+ static final String SITE="https://kharcha-kzad.onrender.com";
  WebView w;
  @Override public void onCreate(Bundle b){super.onCreate(b);
   w=new WebView(this);setContentView(w);
