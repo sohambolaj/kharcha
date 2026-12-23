@@ -11,11 +11,19 @@ public class Main extends Activity {
    if(r.getUrl().toString().startsWith(SITE+"/"))return false;
    startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));return true;}});
   w.addJavascriptInterface(this,"Android");w.loadUrl(SITE+"/");
-  requestPermissions(new String[]{android.Manifest.permission.RECEIVE_SMS,android.Manifest.permission.READ_SMS},1);}
+  }
  @Override public void onResume(){super.onResume();Sms.scan(this);}
  @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){Sms.scan(this);}
  @JavascriptInterface public void connect(String link){
-  if(link.isEmpty()||link.startsWith(SITE+"/api/ingest/")){getSharedPreferences("k",0).edit().putString("link",link).apply();Sms.scan(this);}}
+  if(link.isEmpty()||link.startsWith(SITE+"/api/ingest/")){getSharedPreferences("k",0).edit().putString("link",link).apply();Sms.scan(this);if(!link.isEmpty())runOnUiThread(this::ask);}}
+ boolean asked;
+ void ask(){
+  if(asked||checkSelfPermission(android.Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)return;asked=true;
+  new android.app.AlertDialog.Builder(this).setTitle("Add payments from bank SMS")
+   .setMessage("Kharcha checks your SMS on this phone and uploads only UPI debit alerts from your bank, including the last 30 days. OTPs and personal messages are never uploaded.")
+   .setPositiveButton("Allow",(d,i)->requestPermissions(new String[]{android.Manifest.permission.RECEIVE_SMS,android.Manifest.permission.READ_SMS},1))
+   .setNegativeButton("Not now",null).show();
+ }
  @JavascriptInterface public void scan(){Sms.scan(this);}
  @JavascriptInterface public String status(){
   SharedPreferences p=getSharedPreferences("k",0);
