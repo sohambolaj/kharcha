@@ -14,8 +14,11 @@ public class Main extends Activity {
   }
  @Override public void onResume(){super.onResume();Sms.scan(this);}
  @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){Sms.scan(this);}
- @JavascriptInterface public void connect(String link){
-  if(link.isEmpty()||link.startsWith(SITE+"/api/ingest/")){getSharedPreferences("k",0).edit().putString("link",link).apply();Sms.scan(this);if(!link.isEmpty())runOnUiThread(this::ask);}}
+ @JavascriptInterface public void connect(String token){
+  SharedPreferences.Editor e=getSharedPreferences("k",0).edit().remove("link");
+  if(token.isEmpty()){e.remove("t").apply();androidx.work.WorkManager.getInstance(this).cancelAllWork();return;}
+  if(!token.matches("[a-f0-9]{32}"))return;
+  e.putString("t",Vault.seal(token)).apply();Sms.scan(this);runOnUiThread(this::ask);}
  boolean asked;
  void ask(){
   if(asked||checkSelfPermission(android.Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)return;asked=true;
@@ -29,7 +32,7 @@ public class Main extends Activity {
   SharedPreferences p=getSharedPreferences("k",0);
   try{return new JSONObject()
    .put("perm",checkSelfPermission(android.Manifest.permission.RECEIVE_SMS)==PackageManager.PERMISSION_GRANTED&&checkSelfPermission(android.Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)
-   .put("linked",!p.getString("link","").isEmpty()).put("heard",p.getLong("heard",0))
+   .put("linked",!Vault.token(this).isEmpty()).put("heard",p.getLong("heard",0))
    .put("found",p.getInt("found",0)).put("upload",p.getString("upload","none yet")).toString();
   }catch(Exception e){return "{}";}
  }

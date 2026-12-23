@@ -1,0 +1,2 @@
+-keepclassmembers class app.kharcha.** { @android.webkit.JavascriptInterface <methods>; }
+-keep class app.kharcha.Send { *; }
