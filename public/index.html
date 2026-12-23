@@ -66,6 +66,11 @@ document.addEventListener('input',e=>{if(e.target.id=='q')document.querySelector
 let tm;function alert(m){$('#sheet').close();const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tm);tm=setTimeout(()=>t.hidden=true,3500)}
 function sheet(h){const d=$('#sheet');d.innerHTML=h+'<button data-x="1" style="margin-top:10px">Close</button>';d.showModal()}
 const nameOf=t=>D.names[t.receiver]||t.receiver.replace(/^(cash|splitwise):/,'');
+function smsStatus(){
+ if(!window.Android)return 'Use the Android app<small>Sign in there to add bank SMS automatically.</small>';
+ if(!Android.status)return 'Update the app<small>Install the newest APK.</small>';
+ const s=JSON.parse(Android.status());
+ return `SMS permission: <b class="${s.perm?'':'over'}">${s.perm?'allowed':'not allowed'}</b><br>Account linked: <b>${s.linked?'yes':'no'}</b><small>Last SMS heard: ${s.heard?new Date(s.heard).toLocaleString('en-IN'):'none yet'}<br>New bank messages at last check: ${s.found}<br>Last upload: ${esc(s.upload)}</small><button data-scan="1" style="margin-top:10px">Check SMS now</button>`}
 function draw(){
  $('#nav').hidden=false;$('#add').hidden=!['Home','Payments'].includes(tab);
  $('#nav').innerHTML=['Home','Payments','Owed','Account',...(D.p.is_admin?['Admin']:[])].map(t=>`<button data-tab="${t}" class="${t==tab?'on':''}">${t}</button>`).join('');
@@ -78,11 +83,11 @@ function draw(){
   +(s.length?'<div class="list">'+s.map(([n,v],i)=>{const b=D.bud[n];return `<div class="item"><span class="av" style="color:${C[i%6]}">${esc(n[0].toUpperCase())}</span><span>${esc(n)}${b?`<small class="${v>=.8*b?'over':''}">${Math.round(v/b*100)}% of ${rs(b)}</small><span class="meter" style="display:block"><i data-w="${Math.min(100,v/b*100)}" style="background:${v>=.8*b?'var(--hot)':'var(--a)'}"></i></span>`:''}</span><b>${rs(v)}</b></div>`}).join('')+'</div>':'<p>No payments this month.</p>')
   +insights(total)+'<h2>Budgets</h2><button data-budget="1">Set a budget</button>'+Object.entries(D.bud).map(([n,v])=>`<div class="row top"><span>${esc(n)}<small>${rs(v)} a month</small></span><button class="danger" data-delbud="${esc(n)}">Delete</button></div>`).join('');
  }else if(tab=='Payments'){
-  h='<input id="q" placeholder="Search payments"><h2>All payments</h2><div class="list">'+D.tx.slice(0,100).map(t=>`<button class="item" data-open="${t.id}" style="${t.ignored?'opacity:.5':''}"><span class="av">${esc(nameOf(t)[0].toUpperCase())}</span><span>${esc(nameOf(t))}<small>${new Date(t.day).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}${t.share!=null?', your share '+rs(t.share):''}${recurring(t)?', monthly':''}${t.ignored?', ignored':''}</small></span><b>${rs(t.amount)}</b></button>`).join('')+'</div>'+(window.Android?'':'<p><button id="csv">Download CSV</button></p>');
+  h='<input id="q" placeholder="Search payments"><h2>All payments</h2><div class="list">'+D.tx.slice(0,100).map(t=>`<button class="item" data-open="${t.id}" style="${t.ignored?'opacity:.5':''}"><span class="av">${esc(nameOf(t)[0].toUpperCase())}</span><span>${esc(nameOf(t))}<small>${new Date(t.day).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}${t.share!=null?', your share '+rs(t.share):''}${recurring(t)?', monthly':''}${t.ignored?', ignored':''}</small></span><b>${rs(t.amount)}</b></button>`).join('')+'</div>'+(window.Android?'':'<p><button id="csv">Download CSV</button></p>');
  }else if(tab=='Owed'){
   h=`<h1>Friends owe you</h1><div class="num">${rs(D.owed.reduce((a,o)=>a+ +o.amount,0))}</div>`+D.owed.map(o=>`<div class="row top"><span>${esc(o.friend)} <b>${rs(o.amount)}</b><small>${esc(o.note)}</small></span><button data-paid="${o.id}">Received</button></div>`).join('');
  }else if(tab=='Account'){
-  h=`<h1>Account</h1><small>${esc(user.email)}</small><h2>SMS tracking</h2><div class="row">${window.Android?'This phone is linked<small>Keep SMS permission allowed to add bank messages automatically.</small>':'Use the Android app<small>Sign in there to add bank SMS automatically.</small>'}</div><h2>Splitwise</h2><form id="sw"><input name="key" type="password" placeholder="Splitwise API key" required><button class="p">Fetch expenses</button></form><div id="swl"></div><h2></h2><button id="out" class="danger">Sign out</button>`;
+  h=`<h1>Account</h1><small>${esc(user.email)}</small><h2>SMS tracking</h2><div class="row">${smsStatus()}</div><h2>Splitwise</h2><form id="sw"><input name="key" type="password" placeholder="Splitwise API key" required><button class="p">Fetch expenses</button></form><div id="swl"></div><h2></h2><button id="out" class="danger">Sign out</button>`;
  }else h='<h1>Users</h1>'+D.users.map(u=>`<div class="row top"><span>${esc(u.email)}<small>${u.payments} payments</small></span><button data-pause="${u.id}">${u.paused?'Resume':'Pause'}</button></div>`).join('');
  $('#app').innerHTML=h;
  setTimeout(()=>document.querySelectorAll('[data-w]').forEach(i=>i.style.width=i.dataset.w+'%'),40)}
@@ -95,12 +100,15 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
   ok(await db.from('owed').insert(fr.map(friend=>({friend,amount:each,note:nameOf(x)+', '+x.day}))));ok(await db.from('tx').update({share:Math.round((x.amount-each*fr.length)*100)/100}).eq('id',x.id))}
  if(f.id=='bud')ok(await db.from('budgets').upsert({user_id:user.id,name:v.n.trim(),amount:v.a}));
  if(f.id=='cash'){v.n=Object.keys(D.bud).find(k=>k.toLowerCase()==v.n.trim().toLowerCase())||v.n;const r='cash:'+v.n.trim();ok(await db.from('labels').upsert({user_id:user.id,receiver:r,name:v.n.trim()}));ok(await db.from('tx').insert({receiver:r,amount:v.a}))}
- if(f.id=='sms')alert('Result: '+ok(await db.rpc('ingest',{p_token:D.p.token,p_sms:v.m})));
+ if(f.id=='sms'){const res=ok(await db.rpc('ingest',{p_token:D.p.token,p_sms:v.m})),m=v.m.match(/ on \d{2}-([a-z]{3})-(\d{2})/i);
+  if(res=='added'&&m){const n='janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m[1].toLowerCase())/3+1;month='20'+m[2]+'-'+String(n).padStart(2,'0');tab='Home'}
+  alert({added:'Added. Showing its month.',duplicate:'Already added earlier.',ignored:'Not a recognised bank message.'}[res]||res)}
  if(f.id!='auth')$('#sheet').close();
  load()});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,t=id=>D.tx.find(x=>x.id==id);
  if(b.id=='eye'){const i=$('[name=pw]'),show=i.type=='password';i.type=show?'text':'password';b.textContent=show?'Hide password':'Show password';return}
  if(d.pick){$('#what').value=d.pick;$('#opts').hidden=true;$('#sheet [name=a]').focus();return}
+ if(d.scan){Android.scan();alert('Checking messages…');return setTimeout(async()=>{await load()},5000)}
  if(d.x)return $('#sheet').close();
  if(d.tab){tab=d.tab;return draw()}
  if(b.id=='csv')return csv();

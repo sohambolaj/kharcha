@@ -1,5 +1,5 @@
 package app.kharcha;
-import android.app.Activity; import android.content.Intent; import android.os.Bundle; import android.webkit.*;
+import android.app.Activity; import android.content.*; import android.content.pm.PackageManager; import android.os.Bundle; import android.webkit.*; import org.json.JSONObject;
 public class Main extends Activity {
  static final String SITE="https://kharcha-kzad.onrender.com";
  WebView w;
@@ -11,7 +11,18 @@ public class Main extends Activity {
    if(r.getUrl().toString().startsWith(SITE+"/"))return false;
    startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));return true;}});
   w.addJavascriptInterface(this,"Android");w.loadUrl(SITE+"/");
-  requestPermissions(new String[]{android.Manifest.permission.RECEIVE_SMS},1);}
+  requestPermissions(new String[]{android.Manifest.permission.RECEIVE_SMS,android.Manifest.permission.READ_SMS},1);}
+ @Override public void onResume(){super.onResume();Sms.scan(this);}
+ @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){Sms.scan(this);}
  @JavascriptInterface public void connect(String link){
-  if(link.isEmpty()||link.startsWith(SITE+"/api/ingest/"))getSharedPreferences("k",0).edit().putString("link",link).apply();}
+  if(link.isEmpty()||link.startsWith(SITE+"/api/ingest/")){getSharedPreferences("k",0).edit().putString("link",link).apply();Sms.scan(this);}}
+ @JavascriptInterface public void scan(){Sms.scan(this);}
+ @JavascriptInterface public String status(){
+  SharedPreferences p=getSharedPreferences("k",0);
+  try{return new JSONObject()
+   .put("perm",checkSelfPermission(android.Manifest.permission.RECEIVE_SMS)==PackageManager.PERMISSION_GRANTED&&checkSelfPermission(android.Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)
+   .put("linked",!p.getString("link","").isEmpty()).put("heard",p.getLong("heard",0))
+   .put("found",p.getInt("found",0)).put("upload",p.getString("upload","none yet")).toString();
+  }catch(Exception e){return "{}";}
+ }
 }
