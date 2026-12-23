@@ -64,7 +64,8 @@ function showDay(){
  const e=Object.entries(PER[pick]||{}),[y,m]=month.split('-');
  $('#day').innerHTML=pick?`<div class="top"><b>${new Date(y,m-1,pick).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}</b><b>${rs(e.reduce((a,[,v])=>a+v,0))}</b></div>`+(e.map(([n,v])=>`<div class="top"><span><i class="dot" style="background:${COL[n]}"></i>${esc(n)}</span><span>${rs(v)}</span></div>`).join('')||'<small>Nothing spent</small>'):'<small>No spending yet</small>'}
 const cap=n=>n.trim().replace(/\s+/g,' ').toLowerCase().replace(/(^| )\S/g,c=>c.toUpperCase());
-const catSelect=x=>`<select data-cat="${x.id}"><option value="">Choose category</option>${Object.keys(D.bud).map(n=>`<option ${D.names[x.receiver]?.toLowerCase()==n.toLowerCase()?'selected':''}>${esc(n)}</option>`).join('')}<option value="__">Type another…</option></select>`;
+const catSelect=x=>{const cur=D.names[x.receiver]?nameOf(x):'',opts=[...new Set([...Object.keys(D.bud),...(cur?[cur]:[])])];
+ return `<select data-cat="${x.id}"><option value="" disabled ${cur?'':'selected'}>Choose category</option>${opts.map(n=>`<option ${n==cur?'selected':''}>${esc(n)}</option>`).join('')}<option value="__">Type another…</option></select>`};
 async function label(x,n){ok(await db.from('labels').upsert({user_id:user.id,receiver:x.receiver,name:n}));$('#sheet').close();load()}
 let SW=[];
 const match=x=>D.tx.find(t=>t.share==null&&!t.sw&&+t.amount==x.paid&&Math.abs(new Date(t.day)-new Date(x.day))<=1728e5);
@@ -100,7 +101,7 @@ function draw(){
   +(s.length?'<div class="list">'+s.map(([n,v],i)=>{const b=D.bud[n];return `<div class="item"><span class="av" style="color:${COL[n]}">${esc(n[0].toUpperCase())}</span><span>${esc(n)}${b?`<small class="${v>=.8*b?'over':''}">${Math.round(v/b*100)}% of ${rs(b)}</small><span class="meter" style="display:block"><i data-w="${Math.min(100,v/b*100)}" style="background:${v>=.8*b?'var(--hot)':'var(--a)'}"></i></span>`:''}</span><b>${rs(v)}</b></div>`}).join('')+'</div>':'<p>No payments this month.</p>')
   +'<h2>Budgets</h2><button data-budget="1">Set a budget</button>'+Object.entries(D.bud).map(([n,v])=>`<div class="row top"><span>${esc(n)}<small>${rs(v)} a month</small></span><button class="danger" data-delbud="${esc(n)}">Delete</button></div>`).join('');
  }else if(tab=='Payments'){
-  h='<input id="q" placeholder="Search payments"><h2>All payments</h2><div class="list">'+D.tx.slice(0,100).map(x=>`<div class="item" data-open="${x.id}" style="${x.ignored?'opacity:.5':''}"><span class="av">${esc(nameOf(x)[0].toUpperCase())}</span><span>${esc(nameOf(x))}<small>${new Date(x.day).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}${D.names[x.receiver]&&!x.receiver.includes(':')?', '+esc(x.receiver):''}${x.share!=null?', your share '+rs(x.share):''}${recurring(x)?', monthly':''}${x.ignored?', ignored':''}</small>${D.names[x.receiver]?'':catSelect(x)}</span><b>${rs(x.amount)}</b></div>`).join('')+'</div>'+(window.Android?'':'<p><button id="csv">Download CSV</button></p>');
+  h='<input id="q" placeholder="Search payments"><h2>All payments</h2><div class="list">'+D.tx.slice(0,100).map(x=>`<div class="item" data-open="${x.id}" style="${x.ignored?'opacity:.5':''}"><span class="av">${esc(nameOf(x)[0].toUpperCase())}</span><span>${esc(nameOf(x))}<small>${new Date(x.day).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}${D.names[x.receiver]&&!x.receiver.includes(':')?', '+esc(x.receiver):''}${x.share!=null?', your share '+rs(x.share):''}${recurring(x)?', monthly':''}${x.ignored?', ignored':''}</small>${catSelect(x)}</span><b>${rs(x.amount)}</b></div>`).join('')+'</div>'+(window.Android?'':'<p><button id="csv">Download CSV</button></p>');
  }else if(tab=='Owed'){
   const g={};D.owed.forEach(o=>{const f=g[cap(o.friend)]??={sum:0,ids:[],notes:[]};f.sum+=+o.amount;f.ids.push(o.id);f.notes.push((o.note||'')+': '+rs(o.amount))});
   h=`<h1>Friends owe you</h1><div class="num">${rs(D.owed.reduce((a,o)=>a+ +o.amount,0))}</div>`+Object.entries(g).map(([n,f])=>`<div class="row top"><span class="av">${esc(n[0])}</span><span style="flex:1">${esc(n)} <b>${rs(f.sum)}</b>${f.notes.map(t=>`<small>${esc(t)}</small>`).join('')}</span><button data-paid="${f.ids.join()}">Received</button></div>`).join('');
@@ -147,7 +148,7 @@ document.addEventListener('click',async e=>{if(e.target.closest('select'))return
  $('#sheet').close();load()});
 ['focusin','input','click'].forEach(ev=>document.addEventListener(ev,e=>{if(e.target.id!='what')return;const q=e.type=='input'?e.target.value.toLowerCase():'';$('#opts').hidden=false;document.querySelectorAll('[data-pick]').forEach(b=>b.hidden=!b.dataset.pick.toLowerCase().includes(q))}));
 document.addEventListener('change',e=>{const id=e.target.dataset.cat;if(!id||!e.target.value)return;const x=D.tx.find(t=>t.id==id);
- if(e.target.value=='__'){const n=prompt('Name for '+x.receiver);if(n?.trim())label(x,n.trim());return}
+ if(e.target.value=='__'){e.target.selectedIndex=0;sheet(`<h2>Name this payment</h2><form id="ren" data-id="${x.id}"><input name="n" placeholder="e.g. Snacks" required><button class="p">Save</button></form>`);return}
  label(x,e.target.value)});
 document.addEventListener('change',e=>{if(e.target.id=='month'){month=e.target.value;draw()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&tab=='Home')load()});
