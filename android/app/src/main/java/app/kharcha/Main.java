@@ -14,7 +14,7 @@ public class Main extends Activity {
   }
  boolean unlocked,asking;long left;
  boolean lockOn(){return getSharedPreferences("k",0).getBoolean("lock",false);}
- @Override public void onStart(){super.onStart();if(!asking&&(left==0||android.os.SystemClock.elapsedRealtime()-left>30000))unlocked=false;}
+ @Override public void onStart(){super.onStart();if(unlocked&&left>0&&android.os.SystemClock.elapsedRealtime()-left>30000)unlocked=false;}
  @Override public void onStop(){super.onStop();if(unlocked)left=android.os.SystemClock.elapsedRealtime();}
  @Override public void onResume(){super.onResume();Sms.scan(this);
   android.app.KeyguardManager k=getSystemService(android.app.KeyguardManager.class);
@@ -27,11 +27,11 @@ public class Main extends Activity {
   if(android.os.Build.VERSION.SDK_INT>=30)b.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK|android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL);
   else b.setDeviceCredentialAllowed(true);
   b.build().authenticate(new android.os.CancellationSignal(),getMainExecutor(),new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
-   @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r){asking=false;unlocked=true;w.setVisibility(android.view.View.VISIBLE);}
+   @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r){asking=false;unlocked=true;left=0;w.setVisibility(android.view.View.VISIBLE);}
    @Override public void onAuthenticationError(int code,CharSequence message){asking=false;finish();}
   });
  }
- @Override protected void onActivityResult(int c,int r,Intent i){if(c!=7)return;asking=false;if(r==RESULT_OK)unlocked=true;else finish();}
+ @Override protected void onActivityResult(int c,int r,Intent i){if(c!=7)return;asking=false;if(r==RESULT_OK){unlocked=true;left=0;}else finish();}
  @JavascriptInterface public boolean locked(){return lockOn();}
  @JavascriptInterface public void setLock(boolean on){getSharedPreferences("k",0).edit().putBoolean("lock",on).apply();}
  @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){Sms.scan(this);}
