@@ -12,13 +12,26 @@ public class Main extends Activity {
    startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));return true;}});
   w.addJavascriptInterface(this,"Android");w.loadUrl(SITE+"/");
   }
- @Override public void onResume(){super.onResume();Sms.scan(this);}
+ boolean unlocked,asking;long left;
+ boolean lockOn(){return getSharedPreferences("k",0).getBoolean("lock",false);}
+ @Override public void onStart(){super.onStart();if(!asking&&(left==0||android.os.SystemClock.elapsedRealtime()-left>30000))unlocked=false;}
+ @Override public void onStop(){super.onStop();if(unlocked)left=android.os.SystemClock.elapsedRealtime();}
+ @Override public void onResume(){super.onResume();Sms.scan(this);
+  android.app.KeyguardManager k=getSystemService(android.app.KeyguardManager.class);
+  if(!lockOn()||unlocked||!k.isDeviceSecure()){unlocked=true;w.setVisibility(android.view.View.VISIBLE);return;}
+  w.setVisibility(android.view.View.INVISIBLE);
+  if(!asking){asking=true;startActivityForResult(k.createConfirmDeviceCredentialIntent("Kharcha","Unlock to see your spending"),7);}}
+ @Override protected void onActivityResult(int c,int r,Intent i){if(c!=7)return;asking=false;if(r==RESULT_OK)unlocked=true;else finish();}
+ @JavascriptInterface public boolean locked(){return lockOn();}
+ @JavascriptInterface public void setLock(boolean on){getSharedPreferences("k",0).edit().putBoolean("lock",on).apply();}
  @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){Sms.scan(this);}
  @JavascriptInterface public void connect(String token){
   SharedPreferences.Editor e=getSharedPreferences("k",0).edit().remove("link");
   if(token.isEmpty()){e.remove("t").apply();androidx.work.WorkManager.getInstance(this).cancelAllWork();return;}
   if(!token.matches("[a-f0-9]{32}"))return;
-  e.putString("t",Vault.seal(token)).apply();Sms.scan(this);runOnUiThread(this::ask);}
+  e.putString("t",Vault.seal(token)).apply();Sms.scan(this);runOnUiThread(this::ask);
+  androidx.work.WorkManager.getInstance(this).enqueueUniquePeriodicWork("alerts",androidx.work.ExistingPeriodicWorkPolicy.KEEP,new androidx.work.PeriodicWorkRequest.Builder(Alerts.class,15,java.util.concurrent.TimeUnit.MINUTES).build());
+  if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)runOnUiThread(()->requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},2));}
  boolean asked;
  void ask(){
   if(asked||checkSelfPermission(android.Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)return;asked=true;

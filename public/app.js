@@ -10,7 +10,7 @@ async function load(){try{await fetchAll()}catch(e){console.warn(e.message);if(!
 async function fetchAll(){
  const u=(await db.auth.getSession()).data.session?.user;if(!u)return auth();user=u;if(!D)$('#app').innerHTML=[40,90,75,85,60].map(w=>`<div class="sk" style="width:${w}%"></div>`).join('');
  const [p,tx,l,b,o,a]=await Promise.all([db.from('profiles').select().single(),db.from('tx').select().order('day',{ascending:false}).limit(1000),db.from('labels').select(),db.from('budgets').select(),db.from('owed').select().eq('settled',false),db.rpc('admin_users')]);
- const first=!D;D={p:ok(p),tx:ok(tx),names:Object.fromEntries(ok(l).map(x=>[x.receiver,x.name])),bud:Object.fromEntries(ok(b).map(x=>[x.name,+x.amount])),owed:ok(o),users:ok(a)};await fetchGroups();if(first&&window.Android)Android.connect(D.p.token);draw()}
+ const first=!D;D={p:ok(p),tx:ok(tx),names:Object.fromEntries(ok(l).map(x=>[x.receiver,x.name])),bud:Object.fromEntries(ok(b).map(x=>[x.name,+x.amount])),owed:ok(o),users:ok(a)};await fetchGroups();OLD=ok(await db.from('owed').select().eq('i_owe',true).eq('settled',true).is('paid_tx',null).not('settled_on','is',null));if(first&&window.Android)Android.connect(D.p.token);draw()}
 let PER={},COL={},pick=0,pickMonth='';
 function chart(){
  const [y,m]=month.split('-').map(Number),days=new Date(y,m,0).getDate();PER={};
@@ -64,7 +64,7 @@ function draw(){
   const nm=user.email.split('@')[0];
   h=`<div class="me"><div class="face big">${esc(nm[0].toUpperCase())}</div><h1>${esc(cap(nm.replace(/[._\d]+/g,' '))||nm)}</h1><small>${esc(user.email)}</small></div><h2>SMS tracking</h2><div class="row">${smsStatus()}</div><h2>Security</h2><button data-pw="1">Change password</button><p><button data-reset="1">Reset phone link</button></p><p><a href="/privacy.html" style="color:var(--a)">Privacy policy</a></p><button id="out">Sign out</button><p><button data-gone="1" class="danger">Delete account</button></p>`;
  }else h='<h1>Users</h1>'+D.users.map(u=>`<div class="row top"><span>${esc(u.email)}<small>${u.payments} payments</small></span><button data-pause="${u.id}">${u.paused?'Resume':'Pause'}</button></div>`).join('');
- $('#app').innerHTML=h;
+ $('#app').innerHTML=h;extras();
  if($('#day')){showDay();const c=$('.col.sel');if(c)$('#bars').scrollLeft=c.offsetLeft-$('#bars').offsetLeft-150}
  setTimeout(()=>document.querySelectorAll('[data-w]').forEach(i=>i.style.width=i.dataset.w+'%'),40)}
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(f.dataset.f!=null)return;const v=Object.fromEntries(new FormData(f));
