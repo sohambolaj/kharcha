@@ -20,7 +20,17 @@ public class Main extends Activity {
   android.app.KeyguardManager k=getSystemService(android.app.KeyguardManager.class);
   if(!lockOn()||unlocked||!k.isDeviceSecure()){unlocked=true;w.setVisibility(android.view.View.VISIBLE);return;}
   w.setVisibility(android.view.View.INVISIBLE);
-  if(!asking){asking=true;startActivityForResult(k.createConfirmDeviceCredentialIntent("Kharcha","Unlock to see your spending"),7);}}
+  if(!asking){asking=true;unlock(k);}}
+ void unlock(android.app.KeyguardManager k){
+  if(android.os.Build.VERSION.SDK_INT<29){startActivityForResult(k.createConfirmDeviceCredentialIntent("Kharcha","Unlock to see your spending"),7);return;}
+  android.hardware.biometrics.BiometricPrompt.Builder b=new android.hardware.biometrics.BiometricPrompt.Builder(this).setTitle("Unlock Kharcha");
+  if(android.os.Build.VERSION.SDK_INT>=30)b.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK|android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+  else b.setDeviceCredentialAllowed(true);
+  b.build().authenticate(new android.os.CancellationSignal(),getMainExecutor(),new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
+   @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r){asking=false;unlocked=true;w.setVisibility(android.view.View.VISIBLE);}
+   @Override public void onAuthenticationError(int code,CharSequence message){asking=false;finish();}
+  });
+ }
  @Override protected void onActivityResult(int c,int r,Intent i){if(c!=7)return;asking=false;if(r==RESULT_OK)unlocked=true;else finish();}
  @JavascriptInterface public boolean locked(){return lockOn();}
  @JavascriptInterface public void setLock(boolean on){getSharedPreferences("k",0).edit().putBoolean("lock",on).apply();}
